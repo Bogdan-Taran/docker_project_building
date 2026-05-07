@@ -1,0 +1,58 @@
+services:
+  # Laravel App
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: ${APP_ENV:-dev}
+    volumes:
+      - ./backend:/var/www
+    env_file: .env
+
+  # PostgreSQL
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  # PGAdmin
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+    ports:
+      - "8080:80"
+
+  # Vue Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: ${APP_ENV:-dev}
+    volumes:
+      - ./frontend:/app
+  proxy:
+      image: nginx:alpine
+      container_name: proxy_server
+      ports:
+        - "80:80"
+      volumes:
+        - ./nginx/nginx.conf:/etc/nginx/conf.d/nginx.conf:ro
+        - ./backend:/var/www:ro 
+      depends_on:
+        - app
+        - frontend
+      networks:
+        - app-network
+
+volumes:
+  db_data:
+
+networks:
+  app-network:
+    driver: bridge
